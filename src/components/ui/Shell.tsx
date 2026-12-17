@@ -6,7 +6,7 @@ import { useConfig } from "../../context/ConfigContext";
 import { useDevice } from "../../context/DeviceContext";
 import { useSettings, type Theme } from "../../context/SettingsContext";
 import { useOtaEvent } from "../../device/useOtaEvent";
-import { fetchLatestReleases, isInstalled, type Release } from "../../lib/releases";
+import { compareInstalled, fetchReleases, latestRelease, type Release } from "../../lib/releases";
 import { errorMessage, notify } from "../../lib/notify";
 
 // Tabs
@@ -68,11 +68,23 @@ const Shell = () => {
 
   const checkForUpdates = async () => {
     try {
-      const [latest] = await fetchLatestReleases();
-      const installedVersion = device?.info.version?.string;
-      if (!latest) notify.info("No firmware releases found.");
-      else if (isInstalled(latest, installedVersion)) notify.success(`Cato is up to date (${installedVersion}).`);
-      else setUpdate(latest);
+      // Pre-releases only with Experimental on (which needs Advanced).
+      const latest = latestRelease(await fetchReleases(), { includePrereleases: isAdvanced && showExperimental });
+      const installed = device?.info.version?.string;
+      if (!latest) {
+        notify.info("No firmware releases found.");
+        return;
+      }
+      switch (compareInstalled(latest, installed)) {
+        case "same":
+          notify.success(`Cato is up to date (${installed}).`);
+          break;
+        case "newer":
+          notify.success(`Cato is up to date: ${installed} is newer than the latest release (${latest.tag_name}).`);
+          break;
+        default: // older, or a version that can't be read
+          setUpdate(latest);
+      }
     } catch (err) {
       console.error("Error fetching releases:", err);
       notify.error(`Couldn't check for updates: ${errorMessage(err)}`);
