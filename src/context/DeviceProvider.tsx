@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState, type ReactNode } from "react";
-import ota from "../device/ota";
+import ota, { INIT_FAILED_MESSAGE } from "../device/ota";
 import { useOtaEvent } from "../device/useOtaEvent";
 import { errorMessage, notify } from "../lib/notify";
 import type { CatoDevice, DeviceStatus } from "../types/device";
@@ -23,7 +23,12 @@ export const DeviceProvider = ({ children }: { children: ReactNode }) => {
     setDevice(null);
     setStatus(null);
     setIsReconnecting(reconnecting);
-    if (error) notify.error(`Couldn't reconnect to Cato. Click Connect to try again. (${error})`);
+    if (error) {
+      // The re-pairing steps take a while to read and follow: keep them up.
+      notify.error(`Couldn't reconnect to Cato. Click Connect to try again. (${error})`, {
+        persist: error === INIT_FAILED_MESSAGE,
+      });
+    }
   });
 
   const connect = useCallback(async () => {
@@ -31,7 +36,8 @@ export const DeviceProvider = ({ children }: { children: ReactNode }) => {
     try {
       await ota.connect();
     } catch (err) {
-      notify.error(`Connection error: ${errorMessage(err)}`);
+      const message = errorMessage(err);
+      notify.error(`Connection error: ${message}`, { persist: message === INIT_FAILED_MESSAGE });
     } finally {
       setIsConnecting(false);
     }
