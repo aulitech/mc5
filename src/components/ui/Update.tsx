@@ -3,7 +3,7 @@ import RadioGroup from "../tools/RadioGroup";
 import ota from "../../device/ota";
 import { downloadBlob, isAbort } from "../../lib/configFile";
 import { errorMessage, notify } from "../../lib/notify";
-import { fetchFirmwareAsset, type Release, type ReleaseAsset } from "../../lib/releases";
+import { fetchFirmwareAsset, isPrerelease, type Release, type ReleaseAsset } from "../../lib/releases";
 import { VStack, Ring } from "./Utility";
 
 const UF2_TYPES: FilePickerAcceptType[] = [
@@ -103,7 +103,10 @@ const Update = ({ release, onClose }: UpdateProps) => {
         color: "var(--color-card)",
       }}
     >
-      <h3>Update Available: {release.name || release.tag_name}</h3>
+      <h3>
+        Update Available: {release.name || release.tag_name}
+        {isPrerelease(release) && " (pre-release)"}
+      </h3>
       {release.assets.length === 0 ? (
         <p>This release has no firmware files.</p>
       ) : (
