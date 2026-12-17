@@ -7,7 +7,8 @@ import { useDevice } from "../../context/DeviceContext";
 import { useSettings, type Theme } from "../../context/SettingsContext";
 import { useOtaEvent } from "../../device/useOtaEvent";
 import { compareInstalled, fetchReleases, latestRelease, type Release } from "../../lib/releases";
-import { errorMessage, notify } from "../../lib/notify";
+import { useDialog } from "../../context/DialogContext";
+import { errorMessage } from "../../lib/notify";
 
 // Tabs
 import GlobalTab from "../tabs/GlobalTab";
@@ -56,6 +57,7 @@ const Shell = () => {
   const { data, loadError, reloadConfig, saveConfig } = useConfig();
   const { theme, setTheme, isAdvanced, setIsAdvanced, showExperimental, setShowExperimental } =
     useSettings();
+  const { alert } = useDialog();
   const [activeTab, setActiveTab] = useState("General");
   // The release on offer while the update screen is open.
   const [update, setUpdate] = useState<Release | null>(null);
@@ -72,22 +74,22 @@ const Shell = () => {
       const latest = latestRelease(await fetchReleases(), { includePrereleases: isAdvanced && showExperimental });
       const installed = device?.info.version?.string;
       if (!latest) {
-        notify.info("No firmware releases found.");
+        void alert("No firmware releases found.");
         return;
       }
       switch (compareInstalled(latest, installed)) {
         case "same":
-          notify.success(`Cato is up to date (${installed}).`);
+          void alert(`Cato is up to date (${installed}).`);
           break;
         case "newer":
-          notify.success(`Cato is up to date: ${installed} is newer than the latest release (${latest.tag_name}).`);
+          void alert(`Cato is up to date: ${installed} is newer than the latest release (${latest.tag_name}).`);
           break;
         default: // older, or a version that can't be read
           setUpdate(latest);
       }
     } catch (err) {
       console.error("Error fetching releases:", err);
-      notify.error(`Couldn't check for updates: ${errorMessage(err)}`);
+      void alert(`Couldn't check for updates: ${errorMessage(err)}`);
     }
   };
 

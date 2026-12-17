@@ -2,7 +2,8 @@ import { useState } from "react";
 import RadioGroup from "../tools/RadioGroup";
 import ota from "../../device/ota";
 import { downloadBlob, isAbort } from "../../lib/configFile";
-import { errorMessage, notify } from "../../lib/notify";
+import { useDialog } from "../../context/DialogContext";
+import { errorMessage } from "../../lib/notify";
 import { fetchFirmwareAsset, isPrerelease, type Release, type ReleaseAsset } from "../../lib/releases";
 import { VStack, Ring } from "./Utility";
 
@@ -37,6 +38,7 @@ const buttonStyle = {
  * whose Reconnect picks Cato up again.
  */
 const Update = ({ release, onClose }: UpdateProps) => {
+  const { alert } = useDialog();
   const [asset, setAsset] = useState<ReleaseAsset | undefined>(release.assets[0]);
   const [firmware, setFirmware] = useState<Blob | null>(null);
   const [busy, setBusy] = useState(false);
@@ -48,7 +50,7 @@ const Update = ({ release, onClose }: UpdateProps) => {
       setFirmware(await fetchFirmwareAsset(asset));
     } catch (err) {
       console.error("Download failed:", err);
-      notify.error(`Couldn't download the firmware: ${errorMessage(err)}`);
+      void alert(`Couldn't download the firmware: ${errorMessage(err)}`);
     } finally {
       setBusy(false);
     }
@@ -61,7 +63,7 @@ const Update = ({ release, onClose }: UpdateProps) => {
 
     if (!("showSaveFilePicker" in window)) {
       downloadBlob(firmware, asset.name);
-      notify.info("Firmware saved in Downloads. Drag it onto the AULI-UPDAT drive to install.");
+      void alert("Firmware saved in Downloads. Drag it onto the AULI-UPDAT drive to install.");
       onClose();
       return;
     }
@@ -71,13 +73,13 @@ const Update = ({ release, onClose }: UpdateProps) => {
       writable = await handle.createWritable();
     } catch (err) {
       if (isAbort(err)) {
-        notify.info(
+        void alert(
           "Cato is in update mode. Press Install again, drag the file onto the AULI-UPDAT drive, or unplug Cato to cancel.",
         );
       } else {
         // Nothing reached Cato.
         console.error("SaveFilePicker error:", err);
-        notify.error(`Couldn't save the firmware to Cato: ${errorMessage(err)}`);
+        void alert(`Couldn't save the firmware to Cato: ${errorMessage(err)}`);
       }
       return;
     }
@@ -88,7 +90,7 @@ const Update = ({ release, onClose }: UpdateProps) => {
       // Cato restarted to install it before the browser finished writing.
       console.warn("Firmware write ended as Cato restarted (expected):", err);
     }
-    notify.success(
+    void alert(
       "Firmware sent. Cato is installing it and restarts in about 30 seconds: click Reconnect when it's back.",
     );
     onClose();

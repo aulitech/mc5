@@ -7,14 +7,11 @@ import type { Release } from "../../lib/releases";
 import Update from "./Update";
 
 const mock = vi.hoisted(() => ({
-  notify: { success: vi.fn(), info: vi.fn(), error: vi.fn() },
+  alert: vi.fn(async () => {}),
   send: vi.fn(async () => ""),
 }));
 
-vi.mock("../../lib/notify", async (actual) => ({
-  ...(await actual<typeof import("../../lib/notify")>()),
-  notify: mock.notify,
-}));
+vi.mock("../../context/DialogContext", () => ({ useDialog: () => ({ alert: mock.alert }) }));
 vi.mock("../../device/ota", () => ({ default: { send: mock.send } }));
 vi.mock("../../lib/releases", async (actual) => ({
   ...(await actual<typeof import("../../lib/releases")>()),
@@ -68,8 +65,8 @@ describe("Update install", () => {
     const onClose = await install();
     expect(mock.send).toHaveBeenCalledWith("reboot uf2");
     expect(write).toHaveBeenCalled();
-    expect(mock.notify.error).not.toHaveBeenCalled();
-    expect(mock.notify.success).toHaveBeenCalledWith(expect.stringContaining("click Reconnect when it's back"));
+    expect(mock.alert).toHaveBeenCalledTimes(1);
+    expect(mock.alert).toHaveBeenCalledWith(expect.stringContaining("click Reconnect when it's back"));
     expect(onClose).toHaveBeenCalled();
   });
 
@@ -77,8 +74,8 @@ describe("Update install", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     stubSavePicker(new DOMException("Not allowed", "NotAllowedError"));
     const onClose = await install();
-    expect(mock.notify.error).toHaveBeenCalledWith(expect.stringContaining("Couldn't save the firmware to Cato"));
-    expect(mock.notify.success).not.toHaveBeenCalled();
+    expect(mock.alert).toHaveBeenCalledTimes(1);
+    expect(mock.alert).toHaveBeenCalledWith(expect.stringContaining("Couldn't save the firmware to Cato"));
     expect(onClose).not.toHaveBeenCalled();
   });
 
@@ -90,7 +87,7 @@ describe("Update install", () => {
       configurable: true,
     });
     const onClose = await install();
-    expect(mock.notify.info).toHaveBeenCalledWith(expect.stringContaining("Cato is in update mode"));
+    expect(mock.alert).toHaveBeenCalledWith(expect.stringContaining("Cato is in update mode"));
     expect(onClose).not.toHaveBeenCalled();
   });
 });
