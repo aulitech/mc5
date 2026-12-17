@@ -376,6 +376,16 @@ export function send<T = unknown>(command: string): Promise<T> {
 // "init" plus the retries after it.
 const INIT_ATTEMPTS = 16;
 
+/**
+ * Cato opened but never took "init": every write was refused. Seen when the
+ * computer's Bluetooth pairing with Cato had gone stale (Cato only accepts
+ * these writes over an encrypted link); pairing again fixed it.
+ */
+export const INIT_FAILED_MESSAGE =
+  "Cato didn't respond after connecting. Reset Cato and try again. If this keeps happening, forget Cato in " +
+  "your computer's Bluetooth settings and pair it again. After forgetting the connection Cato may blink " +
+  "blue-red. Hold Cato's blue button until the LED turns yellow, then complete pairing.";
+
 async function initialize(d: HIDDevice): Promise<DeviceInfo> {
   const response: PendingResponse = { state: initialResponseState() };
   let result: Partial<DeviceInfo> | null = null;
@@ -398,7 +408,7 @@ async function initialize(d: HIDDevice): Promise<DeviceInfo> {
   }
 
   if (!result?.version) {
-    throw new Error("Failed to initialize device after multiple attempts. Reset Cato and try again.");
+    throw new Error(INIT_FAILED_MESSAGE);
   }
   return { ...result, gesture_list: normalizeGestureList(result.gesture_list) };
 }
