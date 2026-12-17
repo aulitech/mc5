@@ -3,13 +3,22 @@ import ConfirmModal from "../components/modals/ConfirmModal";
 import { DialogContext, type DialogApi } from "./DialogContext";
 
 type OpenDialog =
+  | { kind: "alert"; message: string; resolve: () => void }
   | { kind: "confirm"; message: string; resolve: (ok: boolean) => void }
   | { kind: "prompt"; message: string; resolve: (value: string | null) => void };
 
-// Replaces window.confirm / window.prompt with the app's own modal.
+// Replaces window.alert / window.confirm / window.prompt with the app's own modal.
 export const DialogProvider = ({ children }: { children: ReactNode }) => {
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
   const [value, setValue] = useState("");
+
+  const alert = useCallback<DialogApi["alert"]>(
+    (message) =>
+      new Promise((resolve) => {
+        setDialog({ kind: "alert", message, resolve });
+      }),
+    [],
+  );
 
   const confirm = useCallback<DialogApi["confirm"]>(
     (message) =>
@@ -31,7 +40,8 @@ export const DialogProvider = ({ children }: { children: ReactNode }) => {
   const close = useCallback(
     (ok: boolean) => {
       if (!dialog) return;
-      if (dialog.kind === "confirm") dialog.resolve(ok);
+      if (dialog.kind === "alert") dialog.resolve();
+      else if (dialog.kind === "confirm") dialog.resolve(ok);
       else dialog.resolve(ok ? value : null);
       setDialog(null);
     },
@@ -40,12 +50,17 @@ export const DialogProvider = ({ children }: { children: ReactNode }) => {
   const handleCancel = useCallback(() => close(false), [close]);
   const handleConfirm = useCallback(() => close(true), [close]);
 
-  const api = useMemo(() => ({ confirm, prompt }), [confirm, prompt]);
+  const api = useMemo(() => ({ alert, confirm, prompt }), [alert, confirm, prompt]);
 
   return (
     <DialogContext.Provider value={api}>
       {children}
-      <ConfirmModal isOpen={dialog !== null} onClose={handleCancel} onConfirm={handleConfirm}>
+      <ConfirmModal
+        isOpen={dialog !== null}
+        onClose={handleCancel}
+        onConfirm={handleConfirm}
+        {...(dialog?.kind === "alert" && { confirmLabel: "OK", cancelLabel: null })}
+      >
         <p>{dialog?.message}</p>
         {dialog?.kind === "prompt" && (
           <input
