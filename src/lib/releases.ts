@@ -89,3 +89,34 @@ export function compareInstalled(
   const c = compareSemVer(installed, offered);
   return c < 0 ? "older" : c > 0 ? "newer" : "same";
 }
+
+/**
+ * The highest pre-release that's newer than both `stable` (the release on
+ * offer without pre-releases, if any) and Cato's version (when it can be
+ * read), or null if there's none.
+ */
+export function newerPrerelease(
+  releases: Release[],
+  stable: Release | null,
+  deviceVersion: string | undefined,
+): Release | null {
+  const pre = latestRelease(releases, { includePrereleases: true });
+  const version = pre && releaseVersion(pre);
+  if (!pre || !version || !isPrerelease(pre)) return null;
+  const stableVersion = stable && releaseVersion(stable);
+  if (stableVersion && compareSemVer(version, stableVersion) <= 0) return null;
+  const installed = parseSemVer(deviceVersion);
+  if (installed && compareSemVer(installed, version) >= 0) return null;
+  return pre;
+}
+
+/** How to get `prerelease` offered: the header's Advanced, then Experimental, switches. */
+export function prereleaseHint(prerelease: Release, { isAdvanced }: { isAdvanced: boolean }): string {
+  const howTo = isAdvanced
+    ? "turn on Experimental (top right, under Advanced)"
+    : "turn on Advanced (top right), then Experimental under it";
+  return (
+    `A newer pre-release, ${prerelease.tag_name}, is available. Pre-releases are for testing. ` +
+    `To be offered it, ${howTo}, then check for updates again.`
+  );
+}

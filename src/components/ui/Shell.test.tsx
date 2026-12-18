@@ -111,6 +111,53 @@ describe("Shell", () => {
     expect(screen.getByRole("button", { name: "General" })).toBeTruthy();
   });
 
+  describe("Check for Updates, with a newer pre-release", () => {
+    // Cato (connectCato) runs 1.0.0, the latest release.
+    const RELEASES = [
+      { id: 2, name: "v1.1.0-prerelease", tag_name: "v1.1.0-pre", published_at: "", prerelease: true, assets: [] },
+      { id: 1, name: "v1.0.0", tag_name: "v1.0.0", published_at: "", prerelease: false, assets: [] },
+    ];
+
+    const checkForUpdates = async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Manage" }));
+      const item = screen.getAllByRole("menuitem").find((el) => el.textContent === "Check for Updates")!;
+      fireEvent.click(item);
+      await act(async () => fireEvent.click(screen.getByRole("button", { name: "Confirm" }))); // "This will check…"
+    };
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      localStorage.clear();
+    });
+
+    it("says how to turn on pre-releases when Experimental is off", async () => {
+      localStorage.clear();
+      vi.stubGlobal("fetch", async () => Response.json(RELEASES));
+      render(<App />);
+      await connectCato();
+      await checkForUpdates();
+
+      const dialog = screen.getByRole("alertdialog");
+      expect(dialog.textContent).toContain("Cato is up to date (1.0.0).");
+      expect(dialog.textContent).toContain("A newer pre-release, v1.1.0-pre, is available.");
+      expect(dialog.textContent).toContain("turn on Advanced (top right), then Experimental under it");
+    });
+
+    it("offers the pre-release itself when Experimental is on", async () => {
+      localStorage.clear();
+      vi.stubGlobal("fetch", async () => Response.json(RELEASES));
+      render(<App />);
+      await connectCato();
+      fireEvent.click(screen.getByRole("checkbox", { name: "Advanced" }));
+      fireEvent.click(screen.getByRole("checkbox", { name: "Experimental" }));
+      await checkForUpdates();
+
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+      expect(screen.getByText(/Update Available: v1\.1\.0-prerelease/)).toBeTruthy();
+      expect(screen.queryByText(/turn on/)).toBeNull();
+    });
+  });
+
   it("treats a configuration with a profile it couldn't read as unread", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     mock.readConfig = async () => ({ config: structuredClone(CONFIG_DATA), unreadProfile: 2 });

@@ -61,7 +61,8 @@ export const DialogProvider = ({ children }: { children: ReactNode }) => {
         onConfirm={handleConfirm}
         {...(dialog?.kind === "alert" && { confirmLabel: "OK", cancelLabel: null })}
       >
-        <p>{dialog?.message}</p>
+        {/* A blank line in a message starts a new paragraph. */}
+        <p style={{ whiteSpace: "pre-line" }}>{dialog?.message}</p>
         {dialog?.kind === "prompt" && (
           <input
             className="input-base"

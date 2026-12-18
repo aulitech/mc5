@@ -13,6 +13,8 @@ const UF2_TYPES: FilePickerAcceptType[] = [
 
 interface UpdateProps {
   release: Release;
+  /** A note under the title, e.g. how to get a newer pre-release. */
+  hint?: string;
   /** Leave the update screen. */
   onClose: () => void;
 }
@@ -37,7 +39,7 @@ const buttonStyle = {
  * installed: the update screen closes on the "Cato is restarting" screen,
  * whose Reconnect picks Cato up again.
  */
-const Update = ({ release, onClose }: UpdateProps) => {
+const Update = ({ release, hint, onClose }: UpdateProps) => {
   const { alert } = useDialog();
   const [asset, setAsset] = useState<ReleaseAsset | undefined>(release.assets[0]);
   const [firmware, setFirmware] = useState<Blob | null>(null);
@@ -109,6 +111,7 @@ const Update = ({ release, onClose }: UpdateProps) => {
         Update Available: {release.name || release.tag_name}
         {isPrerelease(release) && " (pre-release)"}
       </h3>
+      {hint && <p>{hint}</p>}
       {release.assets.length === 0 ? (
         <p>This release has no firmware files.</p>
       ) : (
