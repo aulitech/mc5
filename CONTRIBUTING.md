@@ -100,6 +100,10 @@ them fails. Don't skip it with `--no-verify`.
   (`/api/releases`, `/api/asset`), so **Manage → Check for Updates** returns
   404 there. To test them locally, run `npx netlify dev` with `GITHUB_TOKEN`
   set, or use the `preview` branch deploy.
+  **Check for Updates** offers the release with the highest semantic
+  version, and only if Cato's version is lower. Pre-releases (marked on
+  GitHub, or with a `-suffix` such as `-pre` or `-rc7`) are offered only
+  with Advanced and Experimental switched on.
 
 ## Version bumps
 

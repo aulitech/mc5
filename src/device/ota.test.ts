@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import ota from "./ota";
+import ota, { INIT_FAILED_MESSAGE } from "./ota";
 import { MSG, OTA_FR } from "./protocol";
 
 // The device's answer to "init": long enough to take three reports.
@@ -128,6 +128,22 @@ describe("connect", () => {
     const connected = await connecting;
     expect(connected?.info).toMatchObject({ version: INFO.version, padding: INFO.padding });
     expect(cato.commands).toEqual(["init"]);
+  });
+
+  it("gives up on a Cato that refuses every write, with the steps to pair it again", async () => {
+    // What a stale Bluetooth pairing looks like from here.
+    const cato = fakeCato(answersInit);
+    cato.device.sendFeatureReport = async () => {
+      throw new DOMException("Failed to write the feature report.", "NotAllowedError");
+    };
+    stubHid(cato.device);
+    const connecting = ota.connect();
+    const failed = expect(connecting).rejects.toThrow(INIT_FAILED_MESSAGE);
+    await vi.advanceTimersByTimeAsync(10000);
+    await failed;
+    expect(INIT_FAILED_MESSAGE).toContain("pair it again");
+    expect(INIT_FAILED_MESSAGE).toContain("Hold Cato's blue button until the LED turns yellow");
+    expect(ota.isConnected()).toBe(false);
   });
 });
 
