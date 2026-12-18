@@ -1,5 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { compareInstalled, fetchFirmwareAsset, fetchReleases, isPrerelease, latestRelease, type Release } from "./releases";
+import {
+  compareInstalled,
+  fetchFirmwareAsset,
+  fetchReleases,
+  isPrerelease,
+  latestRelease,
+  newerPrerelease,
+  prereleaseHint,
+  type Release,
+} from "./releases";
 
 const reply = (body: string, status: number, contentType: string) =>
   vi.stubGlobal("fetch", async () => new Response(body, { status, headers: { "Content-Type": contentType } }));
@@ -92,5 +101,40 @@ describe("compareInstalled", () => {
   it("can't tell when Cato's version isn't a semantic version (the update is still offered)", () => {
     expect(compareInstalled(latest, undefined)).toBe("unknown");
     expect(compareInstalled(latest, "OOTB")).toBe("unknown");
+  });
+});
+
+describe("newerPrerelease", () => {
+  const stable = latestRelease(RELEASES);
+
+  it("finds a pre-release newer than both the latest release and Cato's version", () => {
+    expect(newerPrerelease(RELEASES, stable, "1.0.1")?.tag_name).toBe("v1.1.0-pre");
+    expect(newerPrerelease(RELEASES, stable, "1.0.0")?.tag_name).toBe("v1.1.0-pre");
+    expect(newerPrerelease(RELEASES, stable, undefined)?.tag_name).toBe("v1.1.0-pre");
+  });
+
+  it("finds one when there's no release at all", () => {
+    expect(newerPrerelease([rel("v1.1.0-pre", true)], null, "1.0.1")?.tag_name).toBe("v1.1.0-pre");
+  });
+
+  it("finds none when Cato already runs it or something newer", () => {
+    expect(newerPrerelease(RELEASES, stable, "1.1.0-pre")).toBeNull();
+    expect(newerPrerelease(RELEASES, stable, "1.2.0")).toBeNull();
+  });
+
+  it("finds none when the newest version is a release", () => {
+    const releases = [rel("v1.2.0"), ...RELEASES];
+    expect(newerPrerelease(releases, latestRelease(releases), "1.0.1")).toBeNull();
+  });
+});
+
+describe("prereleaseHint", () => {
+  const pre = rel("v1.1.0-pre", true);
+
+  it("names the pre-release and the switches still to turn on", () => {
+    const off = prereleaseHint(pre, { isAdvanced: false });
+    expect(off).toContain("v1.1.0-pre");
+    expect(off).toContain("turn on Advanced (top right), then Experimental under it");
+    expect(prereleaseHint(pre, { isAdvanced: true })).toContain("turn on Experimental (top right, under Advanced)");
   });
 });

@@ -6,7 +6,14 @@ import { useConfig } from "../../context/ConfigContext";
 import { useDevice } from "../../context/DeviceContext";
 import { useSettings, type Theme } from "../../context/SettingsContext";
 import { useOtaEvent } from "../../device/useOtaEvent";
-import { compareInstalled, fetchReleases, latestRelease, type Release } from "../../lib/releases";
+import {
+  compareInstalled,
+  fetchReleases,
+  latestRelease,
+  newerPrerelease,
+  prereleaseHint,
+  type Release,
+} from "../../lib/releases";
 import { useDialog } from "../../context/DialogContext";
 import { errorMessage } from "../../lib/notify";
 
@@ -59,8 +66,9 @@ const Shell = () => {
     useSettings();
   const { alert } = useDialog();
   const [activeTab, setActiveTab] = useState("General");
-  // The release on offer while the update screen is open.
-  const [update, setUpdate] = useState<Release | null>(null);
+  // The release on offer while the update screen is open, and a note about a
+  // newer pre-release that isn't offered (Experimental is off).
+  const [update, setUpdate] = useState<{ release: Release; hint?: string } | null>(null);
 
   // Back to General on leaving Cato, but not while it restarts: it comes back
   // on the same tab.
@@ -71,27 +79,35 @@ const Shell = () => {
   const checkForUpdates = async () => {
     try {
       // Pre-releases only with Experimental on (which needs Advanced).
-      const latest = latestRelease(await fetchReleases(), { includePrereleases: isAdvanced && showExperimental });
+      const experimental = isAdvanced && showExperimental;
+      const releases = await fetchReleases();
+      const latest = latestRelease(releases, { includePrereleases: experimental });
       const installed = device?.info.version?.string;
+      // Without Experimental, say how to get a newer pre-release.
+      const pre = experimental ? null : newerPrerelease(releases, latest, installed);
+      const withHint = (message: string) => (pre ? `${message}\n\n${prereleaseHint(pre, { isAdvanced })}` : message);
       if (!latest) {
-        void alert("No firmware releases found.");
+        void alert(withHint("No firmware releases found."));
         return;
       }
       switch (compareInstalled(latest, installed)) {
         case "same":
-          void alert(`Cato is up to date (${installed}).`);
+          void alert(withHint(`Cato is up to date (${installed}).`));
           break;
         case "newer":
-          void alert(`Cato is up to date: ${installed} is newer than the latest release (${latest.tag_name}).`);
+          void alert(
+            withHint(`Cato is up to date: ${installed} is newer than the latest release (${latest.tag_name}).`),
+          );
           break;
         default: // older, or a version that can't be read
-          setUpdate(latest);
+          setUpdate({ release: latest, hint: pre ? prereleaseHint(pre, { isAdvanced }) : undefined });
       }
     } catch (err) {
       console.error("Error fetching releases:", err);
       void alert(`Couldn't check for updates: ${errorMessage(err)}`);
     }
   };
+
 
   // While connecting, and while the configuration loads.
   const connecting = (
@@ -159,7 +175,7 @@ const Shell = () => {
       ) : isConnecting ? (
         connecting
       ) : update ? (
-        <Update release={update} onClose={() => setUpdate(null)} />
+        <Update release={update.release} hint={update.hint} onClose={() => setUpdate(null)} />
       ) : device && loadError ? (
         // Connected, but its configuration couldn't be read: no tabs, just the
         // header's Manage menu, and a prompt to update the firmware.
